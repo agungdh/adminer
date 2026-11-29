@@ -10,7 +10,7 @@ if (isset($_GET["mongo"])) {
 		class Db extends SqlDb {
 			public $extension = "MongoDB", $server_info = MONGODB_VERSION, $last_id;
 			/** @var \MongoDB\Driver\Manager */ public $_link;
-			public $_db, $_db_name;
+			public $_db_name;
 
 			function attach(array $server, string $username, string $password): string {
 				$options = array();
@@ -166,7 +166,12 @@ if (isset($_GET["mongo"])) {
 		}
 
 		function drop_databases(array $databases): bool {
-			return false;
+			foreach ($databases as $database) {
+				if (!connection()->executeDbCommand($database, array('dropDatabase' => 1))) {
+					return false;
+				}
+			}
+			return true;
 		}
 
 		function indexes(string $table, ?Db $connection2 = null): array {
@@ -515,21 +520,24 @@ if (isset($_GET["mongo"])) {
 		foreach ($alter as $val) {
 			list($type, $name, $set) = $val;
 			if ($set == "DROP") {
-				$return = connection()->_db->command(array("deleteIndexes" => $table, "index" => $name));
+				$command = array("dropIndexes" => $table, "index" => $name);
 			} else {
 				$columns = array();
 				foreach ($set as $column) {
 					$column = preg_replace('~ DESC$~', '', $column, 1, $count);
 					$columns[$column] = ($count ? -1 : 1);
 				}
-				$return = connection()->_db->selectCollection($table)->ensureIndex($columns, array(
-					"unique" => ($type == "UNIQUE"),
-					"name" => $name,
-					//! "sparse"
-				));
+				$command = array(
+					"createIndexes" => $table,
+					"indexes" => array(array(
+						"key" => $columns,
+						"name" => $name,
+						"unique" => ($type == "UNIQUE"),
+						//! "sparse"
+					)),
+				);
 			}
-			if ($return['errmsg']) {
-				connection()->error = $return['errmsg'];
+			if (!connection()->executeCommand($command)) {
 				return false;
 			}
 		}
@@ -565,15 +573,13 @@ if (isset($_GET["mongo"])) {
 
 	function alter_table(string $table, string $name, array $fields, array $foreign, ?string $comment, string $engine, string $collation, string $auto_increment, ?array $partitioning) {
 		if ($table == "") {
-			connection()->_db->createCollection($name);
-			return true;
+			return (bool) connection()->executeCommand(array("create" => $name));
 		}
 	}
 
 	function drop_tables(array $tables) {
 		foreach ($tables as $table) {
-			$response = connection()->_db->selectCollection($table)->drop();
-			if (!$response['ok']) {
+			if (!connection()->executeCommand(array("drop" => $table))) {
 				return false;
 			}
 		}
@@ -582,8 +588,11 @@ if (isset($_GET["mongo"])) {
 
 	function truncate_tables(array $tables): bool {
 		foreach ($tables as $table) {
-			$response = connection()->_db->selectCollection($table)->remove();
-			if (!$response['ok']) {
+			$command = array(
+				"delete" => $table,
+				"deletes" => array(array("q" => (object) array(), "limit" => 0)),
+			);
+			if (!connection()->executeCommand($command)) {
 				return false;
 			}
 		}

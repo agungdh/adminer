@@ -36,7 +36,7 @@ jobs:
           mkdir -p package/adminer-plugins
           cp adminer.php package/
           cp plugins/login-sqlite-passwordless.php plugins/login-redis-passwordless.php package/adminer-plugins/
-          cp drivers/redis.php package/adminer-plugins/
+          cp drivers/redis.php drivers/mongo.php package/adminer-plugins/
           cd package
           zip -r "../adminer-$VERSION.zip" .
 

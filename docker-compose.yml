@@ -1,8 +1,8 @@
-# Adminer plus a PostgreSQL, MariaDB and Valkey server for local testing.
+# Adminer plus PostgreSQL, MariaDB, Valkey and MongoDB servers for local testing.
 # Run: git submodule update --init --recursive && docker compose up -d
 # Open: http://127.0.0.1:8080/
 # Credentials: user and password "adminer", database "adminer".
-# Server names: postgres, mariadb, valkey (Valkey needs no password).
+# Server names: postgres, mariadb, valkey (Valkey needs no password), mongo.
 
 services:
   adminer:
@@ -10,12 +10,17 @@ services:
     image: ghcr.io/agungdh/adminer:latest
     ports:
       - "8080:8080"
+    environment:
+      # the root user of the mongo service authenticates against the admin database
+      MONGO_AUTH_SOURCE: admin
     depends_on:
       postgres:
         condition: service_healthy
       mariadb:
         condition: service_healthy
       valkey:
+        condition: service_healthy
+      mongo:
         condition: service_healthy
 
   postgres:
@@ -63,7 +68,23 @@ services:
       timeout: 5s
       retries: 10
 
+  mongo:
+    image: mongo:9
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: adminer
+      MONGO_INITDB_ROOT_PASSWORD: adminer
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: [ "CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
 volumes:
   postgres-data:
   mariadb-data:
   valkey-data:
+  mongo-data:

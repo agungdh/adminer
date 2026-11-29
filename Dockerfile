@@ -27,6 +27,7 @@ RUN apt-get update \
 	php${PHP_VERSION}-mysql \
 	php${PHP_VERSION}-pgsql \
 	php${PHP_VERSION}-sqlite3 \
+	php${PHP_VERSION}-mongodb \
 	sqlite3 \
 	mariadb-client \
 	postgresql-client \
@@ -122,7 +123,7 @@ RUN set -euo pipefail; \
 	done
 
 RUN chroot /rootfs /usr/bin/php -v \
-&& chroot /rootfs /usr/bin/php -r 'exit(extension_loaded("mysqli") && extension_loaded("pgsql") && extension_loaded("pdo_sqlite") ? 0 : 1);'
+&& chroot /rootfs /usr/bin/php -r 'exit(extension_loaded("mysqli") && extension_loaded("pgsql") && extension_loaded("pdo_sqlite") && extension_loaded("mongodb") ? 0 : 1);'
 
 
 FROM scratch
@@ -140,6 +141,8 @@ COPY --from=builder /src/plugins/login-sqlite-passwordless.php /var/www/html/adm
 COPY --from=builder /src/plugins/login-redis-passwordless.php /var/www/html/adminer-plugins/
 
 COPY --from=builder /src/drivers/redis.php /var/www/html/adminer-plugins/
+
+COPY --from=builder /src/drivers/mongo.php /var/www/html/adminer-plugins/
 
 EXPOSE 8080
 

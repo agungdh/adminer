@@ -35,6 +35,8 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:8080/adminer.php | grep -q '<title>Login - Adminer'
+          curl -fsS http://127.0.0.1:8080/adminer.php | grep -q 'MongoDB alpha'
           curl -fsS -o /dev/null http://127.0.0.1:8080/adminer.php?file=default.css
+          docker run --rm --entrypoint php adminer:ci -r 'exit(extension_loaded("mongodb") ? 0 : 1);'
           docker logs adminer
           docker stop adminer
