@@ -37,6 +37,12 @@ $group = array_unique($group);
 $is_group = count($group) < count($select);
 $where = adminer()->selectSearchProcess($fields, $indexes, $table_status);
 $order = adminer()->selectOrderProcess($fields, $indexes);
+if ($is_group) {
+	// sorting by a column neither grouped nor aggregated is an error or sorts by a random row of the group
+	$order = array_values(array_filter($order, function ($val) use ($select) {
+		return in_array(preg_replace('~ DESC( NULLS LAST)?$~', '', $val), $select);
+	}));
+}
 $limit = adminer()->selectLimitProcess();
 
 if ($_GET["val"] && is_ajax()) {
@@ -186,7 +192,7 @@ if ($_POST && !$error) {
 				$set = array();
 				foreach ($row as $key => $val) {
 					$key = bracket_escape($key, true); // true - back
-					$set[idf_escape($key)] = (preg_match('~char|text~', $fields[$key]["type"]) || $val != "" ? adminer()->processInput($fields[$key], $val) : "NULL");
+					$set[idf_escape($key)] = (preg_match('~char|text|string~', $fields[$key]["type"]) || $val != "" ? adminer()->processInput($fields[$key], $val) : "NULL");
 				}
 				$result = driver()->update(
 					$TABLE,
@@ -224,14 +230,15 @@ if ($_POST && !$error) {
 				driver()->begin();
 				$rows = array();
 				foreach ($csv as $key => $values) {
-					if (!$key && !array_diff($values, $cols)) { //! doesn't work with column names containing ",\n
-						// first row corresponds to column names - use it for table structure
+					if (!$key && (driver()->primary != "" || !array_diff($values, $cols))) { //! doesn't work with column names containing ",\n
+						// first row corresponds to column names - use it for table structure; the drivers without a schema don't know all columns and their order
 						$cols = $values;
 						$affected--;
 					} else {
 						$set = array();
 						foreach ($values as $i => $col) {
-							$set[idf_escape($cols[$i])] = ($col == "" && $fields[$cols[$i]]["null"] ? "NULL" : q(csv_value($col)));
+							$field = idx($fields, $cols[$i], array("null" => true)); // unknown in the drivers without a schema
+							$set[idf_escape($cols[$i])] = ($col == "" && $field["null"] ? "NULL" : q(csv_value($col)));
 						}
 						$rows[] = $set;
 					}
@@ -708,7 +715,7 @@ if (!$columns && support("table")) {
 
 <fieldset><legend><?php echo lang('Selected'); ?> <span id="selected"></span></legend><div>
 <input type='submit' name='edit' value='<?php echo lang('Edit'); ?>'>
-<input type='submit' name='clone' value='<?php echo lang('Clone'); ?>'>
+<?php echo (support("sql") ? "<input type='submit' name='clone' value='" . lang('Clone') . "'>\n" : ""); // uses INSERT SELECT ?>
 <input type='submit' name='delete' value='<?php echo lang('Delete'); ?>'<?php echo confirm(); ?>>
 </div></fieldset>
 <?php

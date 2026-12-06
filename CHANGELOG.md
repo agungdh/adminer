@@ -1,3 +1,20 @@
+## Adminer 6.3.2 (released 2026-12-04)
+- Copy the whole query longer than 10,000 characters from the SQL command message
+- Select: Ignore sorting by columns not grouped or aggregated in a select with an aggregation function
+- MySQL: Don't store NULL in inserted and imported geometries (bug #1393, regression from 4.8.2)
+- MySQL: Allow setting SRID of columns and don't drop it in Alter table
+- MySQL, MariaDB: Display and edit SRID of geometries, e.g. SRID=4326;POINT(1 2)
+- PostgreSQL: Export partitions as PARTITION OF and their rows only once (bug #1389)
+- PostgreSQL: Don't cast uuid and network columns to text in searching by =, <, IN, … (bug #1394, regression from 6.0.1)
+- PostgreSQL: Skip columns which can't be compared with the value in searching all columns, e.g. integer with 1.5
+- MongoDB: Fix errors and data corruption
+- MongoDB, Elasticsearch: Hide Clone in select, it always failed
+- MongoDB, Elasticsearch: Preserve empty objects in the json function, {} was saved as []
+- MongoDB, SimpleDB: Use the first row of imported CSV as field names, it could be imported as a document
+- Editor: Allow unchecking boolean fields (bug #1391, regression from 5.4.2)
+### Plugins
+- Plugin login-ssl: Support MongoDB (bug #1392)
+
 ## Adminer 6.3.1 (released 2026-11-20)
 - Search Database schema, Privileges, Process list, Variables and Status by Ctrl+K
 - Ignore search conditions from the URL in searching all tables (regression from 6.3.0)
@@ -9,7 +26,7 @@
 - Select: Escape the name of a FULLTEXT index in the search form (HTML injection)
 - MySQL, MariaDB: Don't unescape string literals in routine definitions (regression from 5.4.2)
 - MySQL, MariaDB: Don't store the password of a created or altered user in the SQL history (regression from 5.5.0)
-- MySQL, MariaDB: Export the table name in CREATE TABLE as in the other commands with lower_case_table_names=1 (fix #1380)
+- MySQL, MariaDB: Export the table name in CREATE TABLE as in the other commands with lower_case_table_names=1 (bug #1380)
 - MySQL, MariaDB: Escape the name of a geometry column in the conditions, edit and export (SQL injection)
 - PostgreSQL: Export data of GENERATED ALWAYS identity columns with OVERRIDING SYSTEM VALUE
 - PostgreSQL: Don't crash on NUL in the password or the database name (PHP 8.5.13)
@@ -21,7 +38,7 @@
 - MongoDB: Don't update or delete other documents if a value contains AND or OR, refuse a condition which is not understood
 - Editor: Preserve the aspect ratio of shrunk images (regression from 6.0.0)
 ### Plugins
-- Call processInput() for <input type="file"> from editInput(), e.g. in AdminerFileUpload (regression from 5.4.2)
+- Call processInput() for &lt;input type="file"> from editInput(), e.g. in AdminerFileUpload (regression from 5.4.2)
 ### Internal
 - Use a 128-bit cryptographically secure CSRF token
 - Encrypt the password in the session also after the permanent login
@@ -78,7 +95,7 @@
 - PostgreSQL: Drop a unique index without a constraint
 - PostgreSQL: Save binary data with standard_conforming_strings off
 - PostgreSQL: Fix inserting the CURRENT_DATE default
-- PostgreSQL: Don't report SELECT without columns as affected rows (fix #1365)
+- PostgreSQL: Don't report SELECT without columns as affected rows (bug #1365)
 - PostgreSQL PDO: Compute the number of tables in databases
 - PostgreSQL PDO: Export databases from the server level
 - PostgreSQL, MS SQL, Oracle: Mark and recreate invalid indexes
@@ -1860,9 +1877,16 @@
 - Logout by POST
 - Information about logged user
 - Last-Modified header for files
-- Several bug fixes
+- Mark number of rows as approximate for other engines than MyISAM
+- Support # comments in SQL command
+- Refresh the list of databases after CREATE SCHEMA and DROP SCHEMA
+- Fix maxlength of decimal and float inputs
+- Fix displaying added and dropped columns after submitting the table form
+- Fix parsing types of routine parameters, offer collations for them
+- Uncheck auto_increment in added row in IE
 ### Internal
 - Separate stylesheet
+- Own session name
 
 ## phpMinAdmin 1.5.0 (released 2008-01-09)
 - Mass delete

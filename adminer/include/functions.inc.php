@@ -84,6 +84,12 @@ function text_type(): string {
 	return 'char|text' . (JUSH == "sql" ? '|enum|set' : '');
 }
 
+/** Get regular expression to match MySQL geometry types */
+function geometry_type(): string {
+	// anchored to not match a foreign key to e.g. table points; MySQL 8 reports geometrycollection as geomcollection
+	return '^(geom|(multi)?(point|linestring|polygon))[a-z]*$';
+}
+
 /** Check whether the type is a user type, e.g. an enum in PostgreSQL */
 function is_user_type(string $type): bool {
 	return in_array($type, idx(driver()->structuredTypes(), lang('User types'), array()));
@@ -119,6 +125,20 @@ function is_searchable(array $field, array $val): bool {
 	if (preg_match("~$binary~", $type)) {
 		return false; // the value is displayed encoded or it can't be compared with a string at all
 	}
+	if (JUSH == "pgsql" && !preg_match('~' . text_type() . '~', $type)) {
+		$null = "CAST(NULL AS $type)";
+		if (driver()->convertSearch($null, $val, $field) == $null) { // a column converted to text can be compared with anything
+			if ($val["op"] == "SQL") {
+				return false; // don't try the condition, it could have side effects
+			}
+			static $searchable = array();
+			$query = "SELECT " . adminer()->selectSearchCondition($null, $val["op"] ?: "IN", $search); // Editor sends no operator for IN
+			if (!isset($searchable[$query])) {
+				$searchable[$query] = !!connection()->query($query); // comparing with an invalid value fails even for NULL
+			}
+			return $searchable[$query];
+		}
+	}
 	if (preg_match(number_type(), $type)) {
 		$number = '-?\d+(\.\d+)?';
 		$more = '';
@@ -128,16 +148,16 @@ function is_searchable(array $field, array $val): bool {
 		} elseif ($val["op"] == "BETWEEN") {
 			$more = "\\s+AND\\s+$number";
 		}
-		return (bool) preg_match('~^' . $number . $more . '$~i', $search);
+		return preg_match('~^' . $number . $more . '$~i', $search);
 	}
 	if (preg_match('~^(small)?date|^timestamp~', $type)) {
-		return (bool) preg_match('~^\d+-\d+-\d+~', $search);
+		return preg_match('~^\d+-\d+-\d+~', $search);
 	}
 	if (preg_match('~^time~', $type)) {
-		return (bool) preg_match('~^\d+:\d+~', $search);
+		return preg_match('~^\d+:\d+~', $search);
 	}
 	if (preg_match('~^bool~', $type) || (JUSH == "mssql" && $type == "bit")) { // MS SQL has no boolean type, bit holds 0 and 1
-		return (bool) preg_match('~^(t|f|true|false|[01])$~i', $search);
+		return preg_match('~^(t|f|true|false|[01])$~i', $search);
 	}
 	return true; // unknown types are searched, the driver converts them to text
 }
@@ -1126,7 +1146,7 @@ function is_ipv6(string $address): bool {
 	$group = '[\da-f]{1,4}';
 	$ipv4 = '\d{1,3}(\.\d{1,3}){3}'; // the last group can be written as IPv4
 	// some too long compressed forms are accepted, the point is to reject an address which a client could split to a host and a port
-	return (bool) preg_match("~^(($group:){7}$group|($group:){6}$ipv4|(($group:)*$group)?::(($group:)*($group|$ipv4))?)$~iD", $address);
+	return preg_match("~^(($group:){7}$group|($group:){6}$ipv4|(($group:)*$group)?::(($group:)*($group|$ipv4))?)$~iD", $address);
 }
 
 /** Check if field should be shortened
