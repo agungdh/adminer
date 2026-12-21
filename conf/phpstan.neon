@@ -42,9 +42,6 @@ parameters:
 		-
 			identifier: booleanAnd.alwaysFalse # PHP_VERSION_ID < 70100
 			path: ../adminer/include/pdo.inc.php
-		-
-			identifier: greater.alwaysTrue # while ($q-- > 0), https://github.com/phpstan/phpstan/issues/15782
-			path: ../adminer/include/xxtea.inc.php
 		- "~an unknown class OCI-?Lob~" # this looks like PHPStan bug
 		- "~^Variable \\$error might not be defined~" # declared in bootstrap.inc.php
 		- "~^Constant LANG not found~" # defined in lang.inc.php
@@ -53,7 +50,6 @@ parameters:
 		-
 			identifier: impureFunction.pure # stubs of functions that are impure in other drivers
 			path: ../adminer/drivers/mysql.inc.php
-		- "~^Call to an undefined method Adminer\\\\Result::seek~" # defined in MS SQL
 		- "~^Call to an undefined method Adminer\\\\Driver::(setUserTypes|tableOid)~" # defined in PostgreSQL
 		- "~^Call to an undefined method Adminer\\\\Adminer.*::_foreignColumn~" # defined in Editor
 		- "~^Access to an undefined property Adminer\\\\Driver::\\$nsOid~" # defined in PostgreSQL
@@ -119,7 +115,7 @@ parameters:
 		TableStatus: "array{Name:string, Engine?:?string, Comment?:string, Error?:string, Oid?:numeric-string, Rows?:?numeric-string, Collation?:string, Auto_increment?:?numeric-string, Data_length?:numeric-string, Index_length?:numeric-string, Data_free?:numeric-string, Create_options?:string, dependent?:numeric-string, partition_of?:?string, invalid_index?:numeric-string}"
 		Field: "array{field?:string, full_type:string, type:string, length?:?numeric-string, unsigned?:string, default?:string, default_sql?:bool, null:bool, auto_increment:bool, collation?:string, privileges:int[], comment?:string, primary?:bool, generated?:string, composite?:bool, orig?:string, on_update?:string, on_delete?:string, default_constraint?: string, doc?:string, srid?:?string}"
 		FieldType: "array{type:string, length:numeric-string, unsigned:string, collation:string}" # subset of RoutineField and Field
-		RoutineField: "array{field:string, type:string, length:numeric-string, unsigned:string, null:bool, full_type:string, collation:string, inout?:string}"
+		RoutineField: "array{field:string, type:string, length:numeric-string, unsigned:string, null:bool, full_type:string, collation:string, inout?:string, default?:?string}"
 		Index: "array{type:string, columns:list<string>, lengths:list<numeric-string>, descs:list<?bool>, opclasses?:string[], algorithm?:string, partial?:string, invalid?:bool}"
 		ForeignKey: "array{db?:string, ns?:string, table:string, source:list<string>, target:list<?string>, on_delete:string, on_update?:string, definition?:string, deferrable?:string}"
 		Trigger: "array{Trigger?:string, Timing?:string, Event?:string, Of?:string, Type?:string, Statement?:string}"

@@ -183,21 +183,33 @@ class Adminer {
 	function loginForm(): void {
 		echo "<table class='layout'>\n";
 		// this is matched by compile.php
-		echo adminer()->loginFormField('driver', '<tr><th>' . lang('System') . '<td>', html_select("auth[driver]", SqlDriver::$drivers, DRIVER, on('change', 'loginDriver')));
+		echo adminer()->loginFormField(
+			'driver',
+			'<tr><th id="label-driver">' . lang('System') . '<td>',
+			html_select("auth[driver]", SqlDriver::$drivers, DRIVER, on('change', 'loginDriver'), 'label-driver')
+		);
 		echo adminer()->loginFormField(
 			'server',
-			'<tr><th>' . lang('Server') . '<td>',
-			"<input name='auth[server]' value='" . h(SERVER) . "' title='" . lang('hostname[:port] or :socket') . "' placeholder='localhost' autocapitalize='off'>"
+			'<tr><th id="label-server">' . lang('Server') . '<td>',
+			"<input name='auth[server]' aria-labelledby='label-server' value='" . h(SERVER) . "' title='" . lang('hostname[:port] or :socket') . "' placeholder='localhost' autocapitalize='off'>"
 		);
 		// this is matched by compile.php
 		echo adminer()->loginFormField(
 			'username',
-			'<tr><th>' . lang('Username') . '<td>',
-			'<input name="auth[username]" id="username" autofocus value="' . h($_GET["username"]) . '" autocomplete="username" autocapitalize="off">'
+			'<tr><th id="label-username">' . lang('Username') . '<td>',
+			'<input name="auth[username]" id="username" aria-labelledby="label-username" autofocus value="' . h($_GET["username"]) . '" autocomplete="username" autocapitalize="off">'
 				. script("fire(qs('#username').form['auth[driver]'], 'change');")
 		);
-		echo adminer()->loginFormField('password', '<tr><th>' . lang('Password') . '<td>', '<input type="password" name="auth[password]" autocomplete="current-password">');
-		echo adminer()->loginFormField('db', '<tr><th>' . lang('Database') . '<td>', '<input name="auth[db]" value="' . h($_GET["db"]) . '" autocapitalize="off">');
+		echo adminer()->loginFormField(
+			'password',
+			'<tr><th id="label-password">' . lang('Password') . '<td>',
+			'<input type="password" name="auth[password]" aria-labelledby="label-password" autocomplete="current-password">'
+		);
+		echo adminer()->loginFormField(
+			'db',
+			'<tr><th id="label-db">' . lang('Database') . '<td>',
+			'<input name="auth[db]" aria-labelledby="label-db" value="' . h($_GET["db"]) . '" autocapitalize="off">'
+		);
 		echo "</table>\n";
 		echo "<p><input type='submit' value='" . lang('Login') . "'>\n";
 		echo checkbox("auth[permanent]", 1, $_COOKIE["adminer_permanent"], lang('Permanent login')) . "\n";
@@ -214,7 +226,7 @@ class Adminer {
 	/** Authorize the user
 	* @return mixed true for success, string for error message, false for unknown error
 	*/
-	function login(string $login, string $password) {
+	function login(string $login, #[\SensitiveParameter] string $password) {
 		if ($password == "") {
 			return lang('Adminer does not support accessing a database without a password.') . require_password_link(null);
 		}
@@ -546,7 +558,7 @@ class Adminer {
 		foreach ($select as $key => $val) {
 			$val = idx($_GET["columns"], $key, array());
 			$column = adminer()->selectColumnInput(
-				" name='columns[$i][col]' data-default=''" . on('change', ($key !== "" ? 'selectFieldChange' : 'selectAddRow')),
+				" name='columns[$i][col]' aria-labelledby='legend-select' data-default=''" . on('change', ($key !== "" ? 'selectFieldChange' : 'selectAddRow')),
 				$columns,
 				$val["col"]
 			);
@@ -556,7 +568,8 @@ class Adminer {
 					array(-1 => "") + array_filter(array(lang('Functions') => driver()->functions, lang('Aggregation') => driver()->grouping)),
 					$val["fun"],
 					" data-default=''" . on('change', ($key !== "" ? 'helpClose' : 'selectFunAddRow'))
-						. on_help_value(' (.*)|$', '($1)')
+						. on_help_value(' (.*)|$', '($1)'),
+					'legend-select'
 				) . "($column)"
 				: $column
 			) . "</div>\n";
@@ -576,7 +589,8 @@ class Adminer {
 		foreach ($indexes as $i => $index) {
 			if ($index["type"] == "FULLTEXT") {
 				echo "<div>(<i>" . implode("</i>, <i>", array_map('Adminer\h', $index["columns"])) . "</i>) " . h(driver()->fulltextOperator);
-				echo " <input type='search' name='fulltext[" . h($i) . "]' value='" . h(idx($_GET["fulltext"], $i)) . "' data-default=''" . on('input', 'selectFieldChange') . ">";
+				echo " <input type='search' name='fulltext[" . h($i) . "]' aria-labelledby='legend-search'"
+					. " value='" . h(idx($_GET["fulltext"], $i)) . "' data-default=''" . on('input', 'selectFieldChange') . ">";
 				echo (JUSH == 'sql' ? checkbox("boolean[$i]", 1, isset($_GET["boolean"][$i]), "BOOL") : '');
 				echo "</div>\n";
 			}
@@ -586,14 +600,14 @@ class Adminer {
 			$i = number($i); // the key from the URL can contain anything, selectAddRow() creates keys like 01
 			if (!$val || (("$val[col]$val[val]" != "" || preg_match('~NULL$~', $val["op"])) && in_array($val["op"], $operators))) {
 				echo "<div>" . adminer()->selectColumnInput(
-					" name='where[$i][col]' data-default=''" . on('change', ($val ? 'selectFieldChange' : 'selectAddRow')),
+					" name='where[$i][col]' aria-labelledby='legend-search' data-default=''" . on('change', ($val ? 'selectFieldChange' : 'selectAddRow')),
 					$columns,
 					$val["col"],
 					"(" . lang('anywhere') . ")"
 				);
 				// the first operator is selected by the browser if none is
-				echo html_select("where[$i][op]", $operators, $val["op"], " data-default='" . h(first($operators)) . "'" . on('change', 'selectFirstChange'));
-				echo "<input type='search' name='where[$i][val]' value='" . h($val["val"]) . "' data-default=''"
+				echo html_select("where[$i][op]", $operators, $val["op"], " data-default='" . h(first($operators)) . "'" . on('change', 'selectFirstChange'), 'legend-search');
+				echo "<input type='search' name='where[$i][val]' aria-labelledby='legend-search' value='" . h($val["val"]) . "' data-default=''"
 					. on('input', 'selectFirstChange') . on('keydown', 'selectSearchKeydown') . on('search', 'selectSearchSearch') . ">";
 				echo "</div>\n";
 			}
@@ -611,22 +625,22 @@ class Adminer {
 		$i = 0;
 		foreach ((array) $_GET["order"] as $key => $val) {
 			if ($val != "") {
-				echo "<div>" . adminer()->selectColumnInput(" name='order[$i]' data-default=''" . on('change', 'selectFieldChange'), $columns, $val);
+				echo "<div>" . adminer()->selectColumnInput(" name='order[$i]' aria-labelledby='legend-sort' data-default=''" . on('change', 'selectFieldChange'), $columns, $val);
 				echo checkbox("desc[$i]", 1, isset($_GET["desc"][$key]), lang('descending')) . "</div>\n";
 				$i++;
 			}
 		}
-		echo "<div>" . adminer()->selectColumnInput(" name='order[$i]' data-default=''" . on('change', 'selectAddRow'), $columns);
+		echo "<div>" . adminer()->selectColumnInput(" name='order[$i]' aria-labelledby='legend-sort' data-default=''" . on('change', 'selectAddRow'), $columns);
 		echo checkbox("desc[$i]", 1, false, lang('descending')) . "</div>\n";
 		echo "</div></fieldset>\n";
 	}
 
 	/** Print limit box in select */
 	function selectLimitPrint(int $limit): void {
-		echo "<fieldset><legend>" . lang('Limit') . "</legend><div>"; // <div> for easy styling
+		echo "<fieldset><legend id='legend-limit'>" . lang('Limit') . "</legend><div>"; // <div> for easy styling
 		// data-default - the same value as in selectLimitProcess()
 		// 0 is printed as an empty value, both mean no limit
-		echo "<input type='number' name='limit' class='size' value='" . h($limit ?: "") . "' data-default='50'" . on('input', 'selectFieldChange') . ">";
+		echo "<input type='number' name='limit' class='size' aria-labelledby='legend-limit' value='" . h($limit ?: "") . "' data-default='50'" . on('input', 'selectFieldChange') . ">";
 		echo "</div></fieldset>\n";
 	}
 
@@ -634,9 +648,9 @@ class Adminer {
 	* @param numeric-string $text_length result of selectLengthProcess()
 	*/
 	function selectLengthPrint(string $text_length): void {
-		echo "<fieldset><legend>" . lang('Text length') . "</legend><div>";
+		echo "<fieldset><legend id='legend-length'>" . lang('Text length') . "</legend><div>";
 		// data-default - the same value as in selectLengthProcess()
-		echo "<input type='number' name='text_length' class='size' value='" . h($text_length) . "' data-default='100'>";
+		echo "<input type='number' name='text_length' class='size' aria-labelledby='legend-length' value='" . h($text_length) . "' data-default='100'>";
 		echo "</div></fieldset>\n";
 	}
 
@@ -779,8 +793,12 @@ class Adminer {
 		foreach ((array) $_GET["order"] as $key => $val) {
 			if ($val != "") {
 				// a backslash escapes the closing quote in ClickHouse
-				$return[] = (preg_match('~^((COUNT\(DISTINCT |[A-Z0-9_]+\()(`(?:[^`\\\\]|``)+`|"(?:[^"\\\\]|"")+")\)|COUNT\(\*\))$~', $val) ? $val : idf_escape($val)) //! MS SQL uses []
-					. (isset($_GET["desc"][$key]) ? " DESC" . (JUSH == 'pgsql' && idx($fields[$val], "null") ? " NULLS LAST" : "") : "")
+				// only the functions offered by Adminer, the link can come from another site
+				$function = preg_match('~^((COUNT\(DISTINCT |([A-Z0-9_]+)\()(`(?:[^`\\\\]|``)+`|"(?:[^"\\\\]|"")+")\)|COUNT\(\*\))$~', $val, $match)
+					&& ($match[3] == "" || in_array(strtolower($match[3]), array_merge(driver()->functions, driver()->grouping)))
+				;
+				$return[] = ($function ? $val : idf_escape($val))
+					. (isset($_GET["desc"][$key]) ? " DESC" . (JUSH == 'pgsql' && (!isset($fields[$val]) || $fields[$val]["null"]) ? " NULLS LAST" : "") : "")
 				;
 			}
 		}
@@ -1067,7 +1085,8 @@ class Adminer {
 						$values = array();
 						foreach ($row as $val) {
 							$field = $result->fetch_field();
-							if (idx($fields[$field->name], 'generated')) {
+							// MS SQL rowversion can't be inserted; MySQL privileges are the user's, so they don't mark such a column
+							if (idx($fields[$field->name], 'generated') || (JUSH == "mssql" && isset($fields[$field->name]) && !isset($fields[$field->name]["privileges"]["insert"]))) {
 								$generated[$field->name] = true;
 								continue;
 							}

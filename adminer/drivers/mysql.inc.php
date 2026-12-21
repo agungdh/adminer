@@ -16,7 +16,7 @@ if (!defined('Adminer\DRIVER')) {
 				parent::init();
 			}
 
-			function attach(array $server, string $username, string $password): string {
+			function attach(array $server, string $username, #[\SensitiveParameter] string $password): string {
 				mysqli_report(MYSQLI_REPORT_OFF); // stays between requests, required since PHP 8.1
 				$port = $server["port"];
 				$empty = ("$server[host]$port$server[socket]" == ""); // use the settings from php.ini
@@ -113,7 +113,7 @@ if (!defined('Adminer\DRIVER')) {
 		class Db extends SqlDb {
 			/** @var resource */ private $link;
 
-			function attach(array $server, string $username, string $password): string {
+			function attach(array $server, string $username, #[\SensitiveParameter] string $password): string {
 				if (ini_bool("mysql.allow_local_infile")) {
 					return lang('Disable %s or enable the %s or %s extension.', "'mysql.allow_local_infile'", "MySQLi", "PDO_MySQL");
 				}
@@ -215,7 +215,7 @@ if (!defined('Adminer\DRIVER')) {
 		class Db extends PdoDb {
 			public $extension = "PDO_MySQL";
 
-			function attach(array $server, string $username, string $password): string {
+			function attach(array $server, string $username, #[\SensitiveParameter] string $password): string {
 				$options = array(\PDO::MYSQL_ATTR_LOCAL_INFILE => false);
 				if (isset($_GET["select"])) { // we don't have SqlDb::$untrusted here yet
 					$options[1012] = false; // 1012 - PDO::MYSQL_ATTR_MULTI_STATEMENTS available since PHP 5.5.21, can be set only when connecting
@@ -280,7 +280,7 @@ if (!defined('Adminer\DRIVER')) {
 			return array("=", "<", ">", "<=", ">=", "!=", "&", "LIKE", "LIKE %%", "REGEXP", "IN", "BETWEEN", "FIND_IN_SET", "IS NULL", "NOT LIKE", "NOT REGEXP", "NOT IN", "IS NOT NULL", "SQL");
 		}
 
-		static function connect(string $server, string $username, string $password) {
+		static function connect(string $server, string $username, #[\SensitiveParameter] string $password) {
 			$connection = parent::connect($server, $username, $password);
 			if (is_string($connection)) {
 				// windows-1252 - the same as MySQL latin1
@@ -1129,7 +1129,7 @@ if (!defined('Adminer\DRIVER')) {
 	* @return Routine|array{} empty if the routine doesn't exist
 	*/
 	function routine(string $name, string $type): array {
-		$rows = get_rows("SELECT PARAMETER_NAME, DTD_IDENTIFIER, PARAMETER_MODE, COLLATION_NAME
+		$rows = get_rows("SELECT PARAMETER_NAME, DTD_IDENTIFIER, PARAMETER_MODE, COLLATION_NAME" . (support("routine_default") ? ", PARAMETER_DEFAULT" : "") . "
 FROM information_schema.PARAMETERS
 WHERE SPECIFIC_SCHEMA = DATABASE() AND ROUTINE_TYPE = '$type' AND SPECIFIC_NAME = " . q($name) . "
 ORDER BY ORDINAL_POSITION");
@@ -1146,6 +1146,7 @@ ORDER BY ORDINAL_POSITION");
 				"full_type" => $full_type,
 				"inout" => ($type == "FUNCTION" ? "" : $row["PARAMETER_MODE"]), // FUNCTION parameters are always IN
 				"collation" => $row["COLLATION_NAME"],
+				"default" => $row["PARAMETER_DEFAULT"],
 			);
 		}
 		$return = connection()->query("SELECT
@@ -1248,9 +1249,8 @@ WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_TYPE = '$type' AND ROUTINE_NAME = 
 	/** Get SQL command to create table */
 	function create_sql(string $table, ?bool $auto_increment, string $style): string {
 		$return = get_val("SHOW CREATE TABLE " . table($table), 1);
-		$return = preg_replace_callback('~(?<=^CREATE TABLE )`(?:[^`]|``)+`~', function () use ($table): string {
-			return table($table); // lower_case_table_names=1 lowercases the name here, the other statements in the export use $table
-		}, $return);
+		// lower_case_table_names=1 lowercases the name here, the other statements in the export use $table
+		$return = preg_replace('~(?<=^CREATE TABLE )`(?:[^`]|``)+`~', addcslashes(table($table), '\\$'), $return);
 		if (!$auto_increment) {
 			$return = preg_replace('~(\n\)[^\n]*?) AUTO_INCREMENT=\d+~', '\1', $return); // \n) - the table options, not a comment
 		}
@@ -1349,6 +1349,7 @@ WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_TYPE = '$type' AND ROUTINE_NAME = 
 				. (min_version(8) ? '|descidx' : '')
 				. (min_version('8.0.16', '10.2.1') ? '|check' : '')
 				. (min_version(8, 99) ? '|fast_status' : '') // MySQL 8 reads table stats from the data dictionary; MariaDB still opens all tables
+				. (min_version(99, '11.8') ? '|routine_default' : '')
 				. ')$~',
 			$feature
 		);

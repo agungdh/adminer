@@ -12,7 +12,7 @@ if (isset($_GET["pgsql"])) {
 			public $timeout = 0;
 			private $link, $string;
 
-			function attach(array $server, string $username, string $password): string {
+			function attach(array $server, string $username, #[\SensitiveParameter] string $password): string {
 				$db = adminer()->database();
 				$port = $server["port"];
 				$host = ($server["host"] ?: $server["socket"]); // the socket is passed as the host directory
@@ -170,7 +170,7 @@ if (isset($_GET["pgsql"])) {
 			public $timeout = 0;
 			private $string, $username, $password, $database;
 
-			function attach(array $server, string $username, string $password): string {
+			function attach(array $server, string $username, #[\SensitiveParameter] string $password): string {
 				$db = adminer()->database();
 				$port = $server["port"];
 				$host = ($server["host"] ?: $server["socket"]); // the socket is passed as the host directory
@@ -295,7 +295,7 @@ if (isset($_GET["pgsql"])) {
 			return array("=", "<", ">", "<=", ">=", "!=", "~", "~*", "!~", "LIKE", "LIKE %%", "ILIKE", "ILIKE %%", "IN", "BETWEEN", "IS NULL", "NOT LIKE", "NOT ILIKE", "NOT IN", "IS NOT NULL", "SQL");
 		}
 
-		static function connect(string $server, string $username, string $password) {
+		static function connect(string $server, string $username, #[\SensitiveParameter] string $password) {
 			$connection = parent::connect($server, $username, $password);
 			if (is_string($connection)) {
 				return $connection;
@@ -1131,7 +1131,7 @@ WHERE r.routine_schema = current_schema() AND r.specific_name = ' . q($name)); /
 		$return["returns"] = array("type" => preg_replace('~^_(.*)~', '\1[]', "$return[type_udt_name]")); // _int4 - array of int4
 		$return["fields"] = get_rows("SELECT COALESCE(parameter_name, ordinal_position::text) AS field,
 	CASE data_type WHEN 'USER-DEFINED' THEN udt_name WHEN 'ARRAY' THEN substr(udt_name, 2) || '[]' ELSE data_type END AS type,
-	character_maximum_length AS length, parameter_mode AS inout
+	character_maximum_length AS length, parameter_mode AS inout, parameter_default AS \"default\", TRUE AS \"null\"
 FROM information_schema.parameters
 WHERE specific_schema = current_schema() AND specific_name = " . q($name) . "
 ORDER BY ordinal_position");
@@ -1570,7 +1570,8 @@ ORDER BY conname");
 	}
 
 	function support(string $feature): bool {
-		return preg_match('~^(check|columns|comment|database|drop_col|dump|descidx|fast_status|indexes|kill|partial_indexes|routine|scheme|sequence|sql|table|trigger|type|variables|view'
+		return preg_match('~^(check|columns|comment|database|drop_col|dump|descidx|fast_status|indexes|kill|partial_indexes|routine'
+			. '|routine_default|scheme|sequence|sql|table|trigger|type|variables|view'
 			. (min_version(9.3) ? '|materializedview' : '')
 			. (min_version(11) ? '|procedure' : '')
 			. (connection()->flavor == 'cockroach' ? '' : '|deferrable') // https://github.com/cockroachdb/cockroach/issues/31632

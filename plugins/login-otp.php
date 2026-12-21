@@ -12,7 +12,10 @@ class AdminerLoginOtp extends Adminer\Plugin {
 	/**
 	* @param string $secret decoded secret, e.g. base64_decode("SECRET")
 	*/
-	function __construct($secret) {
+	function __construct(
+		#[\SensitiveParameter]
+		$secret
+	) {
 		$this->secret = $secret;
 		if ($_POST["auth"]) {
 			$_SESSION["otp"] = (string) $_POST["auth"]["otp"];
@@ -25,13 +28,18 @@ class AdminerLoginOtp extends Adminer\Plugin {
 	function loginFormField($name, $heading, $value) {
 		if ($name == 'password') {
 			return $heading . $value . "\n"
-				. "<tr><th><abbr title='" . $this->lang('One Time Password') . "'>OTP</abbr>"
-				. "<td><input type='number' name='auth[otp]' value='" . Adminer\h($_SESSION["otp"]) . "' size='6' autocomplete='one-time-code' inputmode='numeric' maxlength='6' pattern='\d{6}'>\n"
+				. "<tr><th id='label-otp'><abbr title='" . $this->lang('One Time Password') . "'>OTP</abbr>"
+				. "<td><input name='auth[otp]' aria-labelledby='label-otp' value='" . Adminer\h($_SESSION["otp"]) . "' size='6'"
+					. " autocomplete='one-time-code' inputmode='numeric' maxlength='6' pattern='\d{6}'>\n"
 			;
 		}
 	}
 
-	function login($login, $password) {
+	function login(
+		$login,
+		#[\SensitiveParameter]
+		$password
+	) {
 		if (isset($_SESSION["otp"])) {
 			if ($this->otpValid()) {
 				Adminer\restart_session();
@@ -47,7 +55,7 @@ class AdminerLoginOtp extends Adminer\Plugin {
 	private function otpValid() {
 		$timeSlot = floor(time() / 30);
 		foreach (array(0, -1, 1) as $skew) {
-			if (isset($_SESSION["otp"]) && $_SESSION["otp"] == $this->getOtp($timeSlot + $skew)) {
+			if (isset($_SESSION["otp"]) && $_SESSION["otp"] === $this->getOtp($timeSlot + $skew)) {
 				return true;
 			}
 		}
@@ -59,7 +67,7 @@ class AdminerLoginOtp extends Adminer\Plugin {
 		$hash = hash_hmac('sha1', $data, $this->secret, true);
 		$offset = ord(substr($hash, -1)) & 0xF;
 		$unpacked = unpack('N', substr($hash, $offset, 4));
-		return ($unpacked[1] & 0x7FFFFFFF) % 1e6;
+		return sprintf('%06d', ($unpacked[1] & 0x7FFFFFFF) % 1e6);
 	}
 
 	function screenshot() {

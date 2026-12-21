@@ -28,7 +28,7 @@ if (isset($_GET["mssql"])) {
 				$this->error = rtrim($this->error);
 			}
 
-			function attach(array $server, string $username, string $password): string {
+			function attach(array $server, string $username, #[\SensitiveParameter] string $password): string {
 				sqlsrv_configure("WarningsReturnAsErrors", 0); // a message from the server would stop sqlsrv_next_result(), e.g. between the result sets of sp_helpdb
 				$connection_info = array("UID" => $username, "PWD" => $password, "CharacterSet" => "UTF-8", "ReturnDatesAsStrings" => true); // DateTime would lose fractional seconds and the offset
 				if (isset($_GET["sql"]) && !self::$instance) {
@@ -226,12 +226,6 @@ if (isset($_GET["mssql"])) {
 				$return->native_type = idx($types, $field["Type"], "");
 				return $return;
 			}
-
-			function seek($offset) {
-				for ($i=0; $i < $offset; $i++) {
-					sqlsrv_fetch($this->result); // SQLSRV_SCROLL_ABSOLUTE added in sqlsrv 1.1
-				}
-			}
 		}
 
 		function last_id($result): string {
@@ -296,7 +290,7 @@ if (isset($_GET["mssql"])) {
 				public $timeout = 0; // seconds, limits the next query only
 				private $query_timeout = 0; // seconds set by timeout(), limits all queries
 
-				function attach(array $server, string $username, string $password): string {
+				function attach(array $server, string $username, #[\SensitiveParameter] string $password): string {
 					$port = $server["port"];
 					$dsn = "sqlsrv:Server=$server[host]" . ($port ? ",$port" : "")
 						. (isset($_GET["sql"]) && !self::$instance ? ";MultipleActiveResultSets=0" : ""); // the same as in SQLSRV
@@ -331,7 +325,7 @@ if (isset($_GET["mssql"])) {
 			class Db extends MssqlDb {
 				public $extension = "PDO_DBLIB";
 
-				function attach(array $server, string $username, string $password): string {
+				function attach(array $server, string $username, #[\SensitiveParameter] string $password): string {
 					$port = $server["port"];
 					$socket = $server["socket"];
 					$options = array(
@@ -374,11 +368,18 @@ if (isset($_GET["mssql"])) {
 			return array("=", "<", ">", "<=", ">=", "!=", "LIKE", "LIKE %%", "IN", "BETWEEN", "IS NULL", "NOT LIKE", "NOT IN", "IS NOT NULL");
 		}
 
-		static function connect(string $server, string $username, string $password) {
+		static function connect(string $server, string $username, #[\SensitiveParameter] string $password) {
 			if ($server == "") {
 				$server = "localhost:1433";
 			}
 			return parent::connect($server, $username, $password);
+		}
+
+		function select(string $table, array $select, array $where, array $group, array $order = array(), int $limit = 1, ?int $page = 0, bool $print = false) {
+			if ($page && !$order) {
+				$order = array("(SELECT NULL)"); // OFFSET added by limit() requires ORDER BY
+			}
+			return parent::select($table, $select, $where, $group, $order, $limit, $page, $print);
 		}
 
 		function __construct(Db $connection) {
@@ -496,7 +497,8 @@ if (isset($_GET["mssql"])) {
 
 		function convertSearch(string $idf, array $val, array $field): string {
 			// these types support no comparison operator, not even LIKE, or accept no text value; the other types are converted implicitly
-			return (preg_match('~^(bit|n?text|xml|json|vector|uniqueidentifier|sql_variant|hierarchyid|geography|geometry)$~', $field["type"])
+			// rowversion is compared with the value displayed in select
+			return convert_field($field) ?: (preg_match('~^(bit|n?text|xml|json|vector|uniqueidentifier|sql_variant|hierarchyid|geography|geometry)$~', $field["type"])
 				? "CAST($idf AS nvarchar(max))"
 				: $idf
 			);
@@ -557,7 +559,10 @@ if (isset($_GET["mssql"])) {
 	}
 
 	function limit(string $query, string $where, int $limit, int $offset = 0, string $separator = " "): string {
-		return ($limit ? " TOP (" . ($limit + $offset) . ")" : "") . " $query$where"; // seek later
+		return ($offset
+			? " $query$where$separator" . "OFFSET $offset ROWS FETCH NEXT $limit ROWS ONLY"
+			: ($limit ? " TOP ($limit)" : "") . " $query$where" // OFFSET doesn't work in DELETE and UPDATE
+		);
 	}
 
 	function limit1(string $table, string $query, string $where, string $separator = "\n"): string {
@@ -976,7 +981,9 @@ WHERE o.schema_id = SCHEMA_ID(" . q(get_schema()) . ") AND o.name = " . q($name)
 		if (!$definition) { // the definition is NULL if the routine is created WITH ENCRYPTION
 			return array();
 		}
-		$return = array("definition" => preg_replace('~^(?:[^[]|\[[^]]*])*\s+AS\s+(?=\S)~isU', '', $definition), "fields" => array()); //! comments; (?=\S) - all whitespace with U
+		preg_match('~^((?:[^[]|\[[^]]*])*\s+AS\s+)(?=\S)(.*)\z~isU', $definition, $match); //! comments; (?=\S) - all whitespace with U
+		$header = $match[1];
+		$return = array("definition" => $match[2], "fields" => array());
 		foreach (
 			get_rows("SELECT p.name, TYPE_NAME(p.user_type_id) [type], p.max_length, p.precision, p.scale, p.is_output
 FROM sys.parameters p
@@ -993,6 +1000,11 @@ ORDER BY p.parameter_id") as $row
 				"full_type" => $field_type . ($length != "" ? "($length)" : ""),
 				"null" => true,
 				"inout" => ($row["is_output"] ? "OUTPUT" : ""),
+				// sys.parameters has the default only for CLR routines, T-SQL allows only a constant or NULL
+				"default" => ($row["name"] != "" && preg_match('~' . preg_quote($row["name"], "~") . '\s(?:[^=,(\'@]|\([^)]*\))*=\s*(N?\'(?:[^\']|\'\')*+\'|[-+]?[\w.]+)~i', $header, $match)
+					? $match[1]
+					: null
+				),
 			);
 			if ($field["field"] == "") {
 				$return["returns"] = $field; // the return value of a function has no name
@@ -1069,6 +1081,9 @@ ORDER BY o.name");
 				$primary = true;
 			}
 			unset($val[5]); // comments are set separately
+			if ($field["generated"]) {
+				unset($val[1], $val[2]); // a computed column has no type and nullability
+			}
 			$fields[] = implode("", $val);
 			if ($field["comment"] != "") {
 				$comments .= ";\n\n$property, @level2type = N'Column', @level2name = " . q($name) . ", @value = " . q($field["comment"]);
@@ -1131,13 +1146,20 @@ ORDER BY o.name");
 	}
 
 	function convert_field(array $field) {
+		if ($field["type"] == "timestamp") {
+			// rowversion as 0x and 16 hexadecimal digits, style 1 is ignored without converting to binary first
+			return "CONVERT(varchar(18), CONVERT(binary(8), " . idf_escape($field["field"]) . "), 1)";
+		}
 	}
 
 	function unconvert_field(array $field, string $return): string {
-		return $return;
+		return ($field["type"] == "timestamp" ? "CONVERT(binary(8), $return, 1)" : $return);
 	}
 
 	function support(string $feature): bool {
-		return preg_match('~^(check|comment|columns|database|drop_col|dump|fast_status|indexes|descidx|procedure|routine|scheme|sql|table|transaction_ddl|trigger|view|view_trigger)$~', $feature);
+		return preg_match(
+			'~^(check|comment|columns|database|drop_col|dump|fast_status|indexes|descidx|procedure|routine|routine_default|scheme|sql|table|transaction_ddl|trigger|view|view_trigger)$~',
+			$feature
+		);
 	}
 }

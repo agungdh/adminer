@@ -61,6 +61,7 @@ A driver announces which features it supports by `support()`, called with one of
 - `procedure` - procedures in addition to functions
 - `processlist` - the Process list page
 - `routine` - stored functions
+- `routine_default` - default values of routine parameters
 - `scheme` - schemas inside a database
 - `sequence` - sequences (PostgreSQL)
 - `single_db` - there is only one database so the user is taken to it and the database select is not printed (Elasticsearch)
@@ -104,8 +105,8 @@ Simple conditional checks may use `JUSH`, but for complex logic, methods in `Dri
 ## Backwards Compatibility
 
 Adminer is highly conservative regarding PHP version requirements.
-Source codes require PHP 7.4 to take advantage of type declarations.
-These type declarations are stripped during compilation to be compatible with PHP 5.4.
+Source codes require PHP 8.0 to take advantage of type declarations and attributes.
+These type declarations are stripped and attributes are moved to their own lines during compilation to be compatible with PHP 5.4.
 PHP 5.4 is still supported because some users cannot upgrade their servers.
 Compatibility is checked by `php54 -l` on the compiled files, which reports the syntax, and by `composer compat`, which reports the rest - a function or a constant missing in PHP 5.4.
 It uses [PHPCompatibility](https://github.com/PHPCompatibility/PHPCompatibility) configured in [conf/phpcompat.xml](/conf/phpcompat.xml) and compiles both files itself.
@@ -133,7 +134,7 @@ Developers can extend this class to implement customizations, as I do for my pro
 A more common method for extending Adminer is the [`Plugins`](/adminer/include/plugins.inc.php) class.
 A plugin is simply a class defining any methods from [`Adminer`](/adminer/include/adminer.inc.php).
 The `Plugins::__call` method calls all registered plugins until one of them returns non-null.
-Some hooks (`dumpFormat`, `dumpOutput`, `editRowPrint`, `editFunctions`, `config`) don't short-circuit but append the results of all plugins instead.
+Some hooks (`dumpFormat`, `dumpOutput`, `editRowPrint`, `editFunctions`, `config`, `backwardKeys`) don't short-circuit but append the results of all plugins instead.
 The built-in `Adminer` class is registered as the last plugin, providing the default behavior.
 
 The syntax highlighter of a driver is loaded from `adminer/static/jush/modules/jush-<driver>.js` in the repository and in the source archive, the same for the bundled drivers and for the plugins in [plugins/drivers/](/plugins/drivers/).

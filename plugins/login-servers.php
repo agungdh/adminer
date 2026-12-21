@@ -24,7 +24,11 @@ class AdminerLoginServers extends Adminer\Plugin {
 		return array(Adminer\idx($this->servers[Adminer\SERVER], "server"), $_GET["username"], Adminer\get_password());
 	}
 
-	function login($login, $password) {
+	function login(
+		$login,
+		#[\SensitiveParameter]
+		$password
+	) {
 		if (!$this->servers[Adminer\SERVER]) {
 			return false;
 		}
@@ -34,7 +38,7 @@ class AdminerLoginServers extends Adminer\Plugin {
 		if ($name == 'driver') {
 			return '';
 		} elseif ($name == 'server') {
-			return $heading . Adminer\html_select("auth[server]", array_keys($this->servers), Adminer\SERVER) . "\n";
+			return $heading . Adminer\html_select("auth[server]", array_keys($this->servers), Adminer\SERVER, "", "label-server") . "\n";
 		}
 	}
 

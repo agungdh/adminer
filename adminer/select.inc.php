@@ -48,8 +48,9 @@ $limit = adminer()->selectLimitProcess();
 if ($_GET["val"] && is_ajax()) {
 	header("Content-Type: text/plain; charset=utf-8");
 	foreach ($_GET["val"] as $unique_idf => $row) {
-		$as = convert_field($fields[key($row)]);
-		$select = array($as ?: idf_escape(key($row)));
+		$col = bracket_escape(key($row), true); // true - back
+		$as = convert_field($fields[$col]);
+		$select = array($as ?: idf_escape($col));
 		$where[] = where_check(bracket_escape($unique_idf, true), $fields); // true - back
 		$return = driver()->select($TABLE, $select, $where, $select);
 		if ($return) {
@@ -366,9 +367,6 @@ if (!$columns && support("table")) {
 	if (!is_object($result)) { // a query returning no result set can succeed, e.g. a multi-statement query in PostgreSQL
 		echo "<p class='error'>" . (adminer()->error() ?: lang('Unknown error.')) . "\n";
 	} else {
-		if (JUSH == "mssql" && $page) {
-			$result->seek($limit * $page);
-		}
 		$email_fields = array();
 		$rows = array();
 		while ($row = $result->fetch_assoc()) {
@@ -489,13 +487,14 @@ if (!$columns && support("table")) {
 			}
 
 			echo ($backward_keys ? "<th>" . lang('Relations') : "") . "<tbody>\n";
-
+			$text_href = h(remove_from_uri("text_length") . "&text_length=");
 			if (is_ajax()) {
 				ob_end_clean();
 			}
 
 			foreach (adminer()->rowDescriptions($rows, $foreign_keys) as $n => $row) {
 				$unique_array = unique_array($rows[$n], $indexes);
+				$has_key = ($unique_array || $is_group); // the grouped columns identify the row
 				if (!$unique_array) {
 					$unique_array = array();
 					foreach ($rows[$n] as $key => $val) {
@@ -531,9 +530,23 @@ if (!$columns && support("table")) {
 						);
 					}
 				}
+
+				// the row is named by its displayed key cells or by its first cell
+				$idf = bracket_escape($unique_idf);
+				$label_id = function ($key) use ($idf) {
+					$id = "val[$idf][" . bracket_escape($key) . "]";
+					return (preg_match('~\s~', $id) ? "" : h($id)); // whitespace would separate the ids in aria-labelledby
+				};
+				$label_ids = array_filter(array_map($label_id, ($has_key ? array_keys(array_intersect_key($unique_array, $names)) : array())));
+				if (!$label_ids && $names) {
+					$label_ids = array_filter(array($label_id(key($names))));
+				}
+				$label_ids = implode(" ", $label_ids);
+
 				echo "<tr>" . (!$group && $select ? "" : "<td class='hover check sticky'>"
-					. ($is_group || information_schema(DB) ? "" : "<a href='" . h(ME . "edit=" . url_escape($TABLE) . $unique_idf) . "' class='edit'>" . lang('edit') . "</a> ")
-					. checkbox("check[]", substr($unique_idf, 1), in_array(substr($unique_idf, 1), (array) $_POST["check"]))
+					. ($is_group || information_schema(DB) ? "" : "<a href='" . h(ME . "edit=" . url_escape($TABLE) . $unique_idf) . "' class='edit'"
+						. ($label_ids ? " id='edit-$n' aria-labelledby='edit-$n $label_ids'" : "") . ">" . lang('edit') . "</a> ")
+					. checkbox("check[]", substr($unique_idf, 1), in_array(substr($unique_idf, 1), (array) $_POST["check"]), "", "", "", $label_ids)
 				);
 
 				foreach ($row as $key => $val) {
@@ -607,7 +620,11 @@ if (!$columns && support("table")) {
 								: "<input name='$id' value='$h_value' size='$lengths[$key]'>"
 							);
 						} else {
-							$long = strpos($html, "<i>…</i>");
+							$long = (strpos($html, "<i>…</i>") !== false); // at 0 with text_length=0
+							if ($long && !$fun && $field && $val === $edit_val) {
+								// out of the wrapping elements - a link can't be nested in the link to a related item, syntax highlighting rewrites <code>
+								$html = preg_replace('~<i>…</i>((</\w+>)*)$~', "\\1<a href='" . addcslashes($text_href, '\\$') . "'" . on('click', 'selectLoadText') . ">…</a>", $html);
+							}
 							$edit_text = adminer()->editVal($edit_val, $field); // processInput() converts it back
 							echo ($update
 								? " data-text='" . ($long ? 2 : ($text ? 1 : 0)) . "'"

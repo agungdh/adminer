@@ -1,3 +1,23 @@
+## Adminer 6.3.3 (released 2026-12-18)
+- Select: Sort only by functions offered by Adminer (GHSA-g5w4-6gc3-67v9)
+- Accessibility: Add labels and landmarks for screen readers (bug #1396)
+- Select: Load the whole shortened text by clicking the ellipsis
+- Select: Load long texts in columns with :[]"= in the name
+- Alter routine: Edit default values of parameters in MariaDB 11.8+, PostgreSQL and MS SQL
+- Call: Prefill default values of parameters
+- Import: Print the name of the imported file
+- Insert: Highlight the expression of generated columns
+- PostgreSQL: Allow NULL in routine calls
+- PostgreSQL: Sort NULLs last also in descending order by a function
+- MS SQL: Paginate by OFFSET and FETCH instead of reading all previous rows, require SQL Server 2012
+- MS SQL: Export computed columns without type and skip rowversion in exported data (bug #1401)
+- MS SQL: Display rowversion in hexadecimal
+### Plugins
+- Append backwardKeys() of all plugins, fixes row-numbers with backward-keys (bug #1402)
+### Internal
+- Require PHP 8.0 to run from source
+- Hide passwords in stack traces on PHP 8.2+
+
 ## Adminer 6.3.2 (released 2026-12-04)
 - Copy the whole query longer than 10,000 characters from the SQL command message
 - Select: Ignore sorting by columns not grouped or aggregated in a select with an aggregation function

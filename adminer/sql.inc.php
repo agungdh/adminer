@@ -129,17 +129,18 @@ function query_error_line(string $text, int $offset, string $query, int $line): 
 if (!$error && $_POST && !(isset($_GET["import"]) && adminer()->importProcess())) {
 	$delimiter = driver()->delimiter;
 	$fp = false;
+	$filename = "";
 	if (!isset($_GET["import"])) {
 		$query = $_POST["query"];
 	} elseif ($_POST["webfile"]) {
 		$sql_file_path = adminer()->importServerPath();
-		$fp = @fopen((file_exists($sql_file_path)
-			? $sql_file_path
-			: "compress.zlib://$sql_file_path.gz"
-		), "rb");
+		$sql_file_path = (file_exists($sql_file_path) ? $sql_file_path : "compress.zlib://$sql_file_path.gz");
+		$filename = basename($sql_file_path);
+		$fp = @fopen($sql_file_path, "rb");
 		$query = ($fp ? fread($fp, 1e6) : false);
 	} else {
 		$query = get_file("sql_file", true, $delimiter);
+		$filename = implode(", ", (array) $_FILES["sql_file"]["name"]);
 	}
 
 	if (is_string($query)) { // get_file() returns error as number, fread() as false
@@ -365,7 +366,7 @@ if (!$error && $_POST && !(isset($_GET["import"]) && adminer()->importProcess())
 				echo "<pre><code class='jush-" . JUSH . "'>ROLLBACK" . (JUSH == "mssql" ? " TRANSACTION" : "") . " -- Adminer</code></pre>\n"; // print even with only_errors - the data was discarded
 			}
 			if ($_POST["only_errors"]) {
-				echo "<p class='message'>" . lang('%d query(ies) executed OK.', $commands - count($errors));
+				echo "<p class='message'>" . ($filename != "" ? "<b>" . h($filename) . ":</b> " : "") . lang('%d query(ies) executed OK.', $commands - count($errors));
 				echo " <span class='time'>(" . format_time($total_start) . ")</span>\n";
 			} elseif ($errors && $commands > 1) {
 				echo "<p class='error'>" . lang('Error in query') . ": " . implode("", $errors) . "\n";
@@ -399,18 +400,18 @@ if (!isset($_GET["import"])) {
 		$q = idx($history[$_GET["history"]], 0);
 	}
 	echo "<p>";
-	textarea("query", $q, 20, 80, JUSH, $error_line);
+	textarea("query", $q, 20, 80, JUSH, $error_line, "title");
 	echo ($_POST ? "" : script("qs('textarea').focus();"));
 	echo "<p>";
 	adminer()->sqlPrintAfter();
 	echo "$execute\n";
-	echo lang('Limit rows') . ": <input type='number' name='limit' class='size' value='" . h($_POST ? $_POST["limit"] : $_GET["limit"]) . "'>\n";
+	echo "<label>" . lang('Limit rows') . ": <input type='number' name='limit' class='size' value='" . h($_POST ? $_POST["limit"] : $_GET["limit"]) . "'></label>\n";
 
 } else {
 	$gz = (extension_loaded("zlib") ? "[.gz]" : "");
 	echo "<fieldset><legend>" . lang('File upload') . "</legend><div>";
 	echo ($upload_progress ? input_hidden(ini_get("session.upload_progress.name"), $upload_progress) : ""); // the field must precede the file field, https://www.php.net/session.upload-progress
-	echo "SQL$gz: " . file_input(" name='sql_file[]' multiple", "\n$execute");
+	echo "<label for='sql-file'>SQL$gz</label>: " . file_input(" name='sql_file[]' id='sql-file' multiple", "\n$execute");
 	echo ($upload_progress ? " <progress class='jsonly hidden' max='1' value='0'></progress>" : "");
 	echo "</div></fieldset>\n";
 	$importServerPath = adminer()->importServerPath();
@@ -433,9 +434,10 @@ if (!isset($_GET["import"]) && $history) {
 	for ($val = end($history); $val; $val = prev($history)) { // not array_reverse() to save memory
 		$key = key($history);
 		list($q, $time, $elapsed) = $val;
-		echo '<div><a href="' . h(ME . "sql=&history=$key") . '" class="hover">' . lang('Edit') . "</a>"
+		$id = "history-$key";
+		echo '<div><a href="' . h(ME . "sql=&history=$key") . "\" class='hover' id='$id' aria-labelledby='$id $id-query'>" . lang('Edit') . "</a>"
 			. " <span class='time' title='" . @date('Y-m-d', $time) . "'>" . @date("H:i:s", $time) . "</span>" // @ - time zone may be not set
-			. " <code class='sql jush-" . JUSH . "'>" . shorten_utf8(preg_replace('~\s+~', ' ', ltrim(preg_replace("~^(?:$line_comment).*~m", '', $q))), 80, "</code>")
+			. " <code class='sql jush-" . JUSH . "' id='$id-query'>" . shorten_utf8(preg_replace('~\s+~', ' ', ltrim(preg_replace("~^(?:$line_comment).*~m", '', $q))), 80, "</code>")
 			. ($elapsed ? " <span class='time'>($elapsed)</span>" : "")
 			. "</div>\n"
 		;

@@ -93,7 +93,7 @@ if (isset($_GET["clickhouse"])) {
 				return $this->rootQuery($this->_db, $query);
 			}
 
-			function attach(array $server, string $username, string $password): string {
+			function attach(array $server, string $username, #[\SensitiveParameter] string $password): string {
 				$scheme = ($server["scheme"] ?: "http");
 				// the path is used by a reverse proxy
 				$this->url = "$scheme://" . url_host($server["host"]) . ":" . ($server["port"] ?: ($scheme == "https" ? 8443 : 8123)) . rtrim($server["path"], "/");
@@ -180,10 +180,6 @@ if (isset($_GET["clickhouse"])) {
 					$return->native_type = $this->meta[$column]['type'];
 				}
 				return $return;
-			}
-
-			function seek($offset) {
-				$this->rowOffset = max(0, (int) $offset);
 			}
 		}
 	}

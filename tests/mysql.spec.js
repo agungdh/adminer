@@ -417,7 +417,7 @@ test('SQL file import', async () => {
 			+ 'DROP PROCEDURE bulk_test_proc;\n'),
 	});
 	await button(page, 'Execute').click();
-	await expect(page.locator('body')).toContainText('3 queries executed OK.');
+	await expect(page.locator('body')).toContainText('test.sql: 3 queries executed OK.');
 	await goto(page, '/adminer/?username=ODBC&db=adminer_test&sql=' + encodeURIComponent('SELECT * FROM interprets'));
 	await page.locator('[name="limit"]').fill('10'); // without a limit, the export is done by JavaScript from the printed table
 	await button(page, 'Execute').click();
@@ -491,7 +491,7 @@ test('Events', async () => {
 	await setValue(page, 'EVENT_DEFINITION', 'DELETE FROM albums WHERE interprets = 0');
 	await button(page, 'Save').click();
 	await expect(page.locator('body')).toContainText('Event has been created.');
-	await link(page, 'Alter').click();
+	await link(page, 'Alter no_albums').click();
 	await page.locator('[name="drop"]').click();
 	await expect(page.locator('body')).toContainText('Event has been dropped.');
 });
@@ -519,7 +519,7 @@ test('Procedures', async () => {
 	await button(page, 'Call').click();
 	await expect(page.locator('body')).toContainText('Routine has been called,');
 	await link(page, 'adminer_test').click();
-	await link(page, 'Alter').click();
+	await link(page, 'Alter insert_album').click();
 	await expect(page.locator('#fieldset-options')).toBeVisible(); // the characteristics are not default
 	await expect(page.locator('[name="options[DETERMINISTIC]"]')).toHaveValue('DETERMINISTIC');
 	await expect(page.locator('[name="options[SQL_DATA_ACCESS]"]')).toHaveValue('MODIFIES SQL DATA');
