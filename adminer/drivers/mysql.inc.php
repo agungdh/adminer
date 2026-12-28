@@ -75,7 +75,8 @@ if (!defined('Adminer\DRIVER')) {
 			}
 
 			function next_result() {
-				return self::more_results() && parent::next_result(); // triggers E_STRICT on PHP < 7.4 otherwise
+				// more_results() - triggers E_STRICT on PHP < 7.4 otherwise; errno - report the error in the next iteration and stop there
+				return self::more_results() && (parent::next_result() || $this->errno);
 			}
 
 			function quote(string $string): string {
@@ -521,6 +522,19 @@ if (!defined('Adminer\DRIVER')) {
 
 		function lineComment(): string {
 			return "#|-- "; // MySQL requires a space after --
+		}
+
+		function blockComment(): string {
+			// the server executes the content of /*! */, only MariaDB of /*M! */; \z - the rest can be in the next chunk of the file
+			return '/\*(?!' . ($this->conn->flavor == 'maria' ? 'M?' : '') . '(?:!|\z))';
+		}
+
+		function quoteStart(): string {
+			return "`|" . parent::quoteStart();
+		}
+
+		function quoteEnd(string $start): string {
+			return ($start == '`' ? '`' : parent::quoteEnd($start)); // \ is an ordinary character in ``
 		}
 
 		function engines(): array {

@@ -2,7 +2,7 @@
 namespace Adminer;
 
 $line_comment = driver()->lineComment();
-$space = "(?:\\s|\xEF\xBB\xBF|/\\*[\s\S]*?\\*/|(?:$line_comment)[^\n]*\n?|--\r?\n)"; // BOM - SQLite skips it
+$space = "(?:\\s|\xEF\xBB\xBF|" . driver()->blockComment() . "[\s\S]*?\\*/|(?:$line_comment)[^\n]*\n?|--\r?\n)"; // BOM - SQLite skips it
 // PHP doesn't support setting SQLITE_LIMIT_ATTACHED; SQLite skips empty statements, a leading ; is possible with DELIMITER
 $sqlite_attach = "~^(?:$space|;)*+(ATTACH|VACUUM\\b.*\\bINTO)\\b~is";
 
@@ -172,7 +172,7 @@ if (!$error && $_POST && !(isset($_GET["import"]) && adminer()->importProcess())
 		}
 		$commands = 0;
 		$errors = array();
-		$parse = '[\'"' . (JUSH == "sql" ? '`' : (JUSH == "sqlite" ? '`[' : (JUSH == "mssql" ? '[' : ''))) . ']|/\*|' . $line_comment . '|$' . (JUSH == "pgsql" ? '|\$([a-zA-Z]\w*)?\$' : '');
+		$quote_start = driver()->quoteStart();
 		$total_start = microtime(true);
 
 		while ($query != "") {
@@ -189,7 +189,7 @@ if (!$error && $_POST && !(isset($_GET["import"]) && adminer()->importProcess())
 				$meta = true;
 				$offset = strlen($match[0]);
 			} else {
-				preg_match("($delimiter\\s*|$parse)", $query, $match, PREG_OFFSET_CAPTURE, $offset); // always matches
+				preg_match("($delimiter\\s*|$quote_start|\$)", $query, $match, PREG_OFFSET_CAPTURE, $offset); // always matches
 				list($found, $pos) = $match[0];
 				if (!$found && $fp && !feof($fp)) {
 					$query .= fread($fp, 1e5);
@@ -200,22 +200,14 @@ if (!$error && $_POST && !(isset($_GET["import"]) && adminer()->importProcess())
 					$offset = $pos + strlen($found);
 
 					if ($found && !preg_match("(^$delimiter)", $found)) { // find matching quote or comment end
-						$c_style_escapes = driver()->hasCStyleEscapes() || (JUSH == "pgsql" && ($pos > 0 && strtolower($query[$pos - 1]) == "e"));
-
-						$pattern =
-							($found == '/*' ? '\*/' :
-							($found == '[' ? ']' :
-							(preg_match("~^(?:$line_comment)~", $found) ? "\n" :
-							preg_quote($found) . ($c_style_escapes ? '|\\\\.' : ''))))
-						;
-
-						while (preg_match("($pattern|\$)s", $query, $match, PREG_OFFSET_CAPTURE, $offset)) {
+						$quote_end = driver()->quoteEnd($found);
+						while (preg_match("($quote_end|\$)s", $query, $match, PREG_OFFSET_CAPTURE, $offset)) {
 							$s = $match[0][0];
 							if (!$s && $fp && !feof($fp)) {
 								$query .= fread($fp, 1e5);
 							} else {
 								$offset = $match[0][1] + strlen($s);
-								if (!$s || $s[0] != "\\") {
+								if (!$match[1]) { // not an escape sequence
 									break;
 								}
 							}
@@ -233,7 +225,7 @@ if (!$error && $_POST && !(isset($_GET["import"]) && adminer()->importProcess())
 							$meta = false;
 						}
 						$code = "<code class='jush-" . JUSH . "'>" . adminer()->sqlCommandQuery($q) . "</code>";
-						if (preg_match("~^$space*+\$~", $q) && !preg_match('~/\*M?!~', $q)) { // non-executable comment
+						if (preg_match("~^$space*+\$~", $q)) { // non-executable comment
 							echo ($_POST["only_errors"] ? "" : "<pre>$code</pre>\n");
 							continue;
 						}

@@ -709,6 +709,10 @@ ORDER BY ORDINAL_POSITION", null, "") as $row
 		return true;
 	}
 
+	function tablesColumns(array $columns): array {
+		return $columns;
+	}
+
 	function navigation(string $missing): void {
 		echo "<h1>" . adminer()->name() . " <span class='version'>" . VERSION . version_link("https://www.adminer.org/editor/#download") . "</span></h1>\n";
 		switch_lang();

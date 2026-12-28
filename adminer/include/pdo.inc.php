@@ -12,6 +12,9 @@ if (extension_loaded('pdo')) {
 		* @return string error message
 		*/
 		function dsn(string $dsn, string $username, string $password, array $options = array(), string $class = 'PDO'): string {
+			if (strpos($dsn, "\0") !== false) {
+				return lang('Invalid credentials.'); // PDO cuts the DSN at NUL, the username appended by PDO_PgSQL would be then parsed as connection options
+			}
 			$options[\PDO::ATTR_ERRMODE] = \PDO::ERRMODE_SILENT;
 			$options[\PDO::ATTR_STATEMENT_CLASS] = array('Adminer\PdoResult');
 			try {
@@ -73,7 +76,15 @@ if (extension_loaded('pdo')) {
 				return false;
 			}
 			$result->_offset = 0;
-			return @$result->nextRowset(); // @ - PDO_PgSQL doesn't support it
+			$return = @$result->nextRowset(); // @ - PDO_PgSQL doesn't support it
+			list(, $errno, $error) = $result->errorInfo();
+			if (!$return && $error != "") { // empty if there are no more results
+				$this->errno = $errno;
+				$this->error = $error;
+				$this->multi = false; // report the error in the next iteration and stop there
+				return true;
+			}
+			return $return;
 		}
 
 		function inTransaction(): bool {
